@@ -1,9 +1,4 @@
-export interface AppEnvironment {
-  readonly production: boolean;
-  readonly dataMode: 'local' | 'api';
-  readonly apiBaseUrl: string;
-  readonly signalRHubUrl: string;
-}
+import { AppEnvironment } from './environment.model';
 
 export const environment: AppEnvironment = {
   production: true,
