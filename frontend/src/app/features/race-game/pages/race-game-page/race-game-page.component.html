@@ -1,0 +1,38 @@
+<div class="h-full min-h-0 flex flex-col overflow-hidden bg-slate-100/70">
+  <!-- Đường đua 2 làn chung ở trên cùng -->
+  <app-race-track
+    [childName]="profile()?.childName ?? 'Bé Bi'"
+    [parentName]="profile()?.parentName ?? 'Bố / Mẹ'"
+    [childAvatar]="profile()?.childAvatar ?? '🐣'"
+    [parentAvatar]="profile()?.parentAvatar ?? '🦁'"
+    [childStep]="childStep()"
+    [parentStep]="parentStep()"
+    [totalSteps]="totalSteps()"
+  />
+
+  <!-- Đấu trường chia đôi 50/50 (Trái: Con — Phải: Bố/Mẹ) -->
+  <main class="flex-1 min-h-0 p-2 sm:p-3 lg:p-4">
+    <div class="mx-auto h-full max-w-7xl grid grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5">
+      <app-player-zone
+        role="child"
+        [playerName]="profile()?.childName ?? 'Bé Bi'"
+        [avatar]="profile()?.childAvatar ?? '🐣'"
+        [question]="childQuestion()"
+        [selectedOptionId]="childSelectedId()"
+        [showHintButton]="true"
+        [hintVisible]="showHint()"
+        (optionSelected)="onChildSelect($event)"
+        (hintToggled)="onToggleHint()"
+      />
+
+      <app-player-zone
+        role="parent"
+        [playerName]="profile()?.parentName ?? 'Bố / Mẹ'"
+        [avatar]="profile()?.parentAvatar ?? '🦁'"
+        [question]="parentQuestion()"
+        [selectedOptionId]="parentSelectedId()"
+        (optionSelected)="onParentSelect($event)"
+      />
+    </div>
+  </main>
+</div>

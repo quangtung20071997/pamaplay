@@ -1,0 +1,106 @@
+@switch (item().kind) {
+  @case ('shape') {
+    <svg
+      viewBox="0 0 100 100"
+      [class]="sizeClass() + ' shrink-0 drop-shadow-xs transition-transform'"
+      [style.transform]="rotationStyle()"
+      aria-hidden="true"
+    >
+      @switch (item().shape) {
+        @case ('circle') {
+          <circle
+            cx="50"
+            cy="50"
+            r="40"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+        @case ('square') {
+          <rect
+            x="14"
+            y="14"
+            width="72"
+            height="72"
+            rx="14"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+        @case ('triangle') {
+          <polygon
+            points="50,12 88,84 12,84"
+            stroke-linejoin="round"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+        @case ('star') {
+          <polygon
+            points="50,10 61,36 90,39 68,58 75,87 50,72 25,87 32,58 10,39 39,36"
+            stroke-linejoin="round"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="5"
+          />
+        }
+        @case ('diamond') {
+          <polygon
+            points="50,10 88,50 50,90 12,50"
+            stroke-linejoin="round"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+        @case ('hexagon') {
+          <polygon
+            points="50,10 85,30 85,70 50,90 15,70 15,30"
+            stroke-linejoin="round"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+        @default {
+          <circle
+            cx="50"
+            cy="50"
+            r="40"
+            [attr.fill]="palette().fill"
+            [attr.stroke]="palette().stroke"
+            stroke-width="6"
+          />
+        }
+      }
+    </svg>
+  }
+
+  @case ('emoji') {
+    <span class="text-3xl sm:text-4xl leading-none select-none" aria-hidden="true">
+      {{ item().label }}
+    </span>
+  }
+
+  @case ('slot') {
+    <span
+      [class]="
+        sizeClass() +
+        ' inline-flex shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-amber-500 bg-white/90 text-xl sm:text-2xl font-black text-amber-600 shadow-inner'
+      "
+    >
+      {{ item().label || '?' }}
+    </span>
+  }
+
+  @case ('text') {
+    <span
+      class="inline-flex min-w-10 items-center justify-center rounded-xl bg-white px-2.5 py-1.5 text-lg sm:text-2xl font-extrabold text-slate-800 shadow-xs border border-slate-200 tabular-nums"
+    >
+      {{ item().label }}
+    </span>
+  }
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pamaplay.Core/Pamaplay.Core.csproj" />
+    <Project Path="src/Pamaplay.Api/Pamaplay.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pamaplay.Tests/Pamaplay.Tests.csproj" />
+  </Folder>
+</Solution>
