@@ -1,103 +1,146 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { PuzzleOption, PuzzleQuestion } from '../../../../core/models';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { PlayerRole } from '../../../../core/models';
+import { AgePreferenceService } from '../../../../core/services/age-preference.service';
 import { ProgressService } from '../../../../core/services/progress.service';
+import { SoundService } from '../../../../core/services/sound.service';
+import { OrientationGuardComponent } from '../../../../shared/components/orientation-guard/orientation-guard.component';
+import { VisualRendererComponent } from '../../../../shared/components/visual-renderer/visual-renderer.component';
 import { PlayerZoneComponent } from '../../components/player-zone/player-zone.component';
 import { RaceTrackComponent } from '../../components/race-track/race-track.component';
-
-const PHASE1_CHILD_PREVIEW_QUESTION: PuzzleQuestion = {
-  id: '00000000-0000-4000-8000-000000000001',
-  role: 'child',
-  category: 'pattern',
-  promptText: 'Hình nào điền vào dấu ? tiếp theo?',
-  promptVisuals: [
-    { kind: 'shape', shape: 'circle', color: 'blue', size: 'md' },
-    { kind: 'shape', shape: 'square', color: 'yellow', size: 'md' },
-    { kind: 'shape', shape: 'circle', color: 'blue', size: 'md' },
-    { kind: 'shape', shape: 'square', color: 'yellow', size: 'md' },
-    { kind: 'slot', label: '?', size: 'md' },
-  ],
-  options: [
-    {
-      id: 'c-opt-1',
-      visuals: [{ kind: 'shape', shape: 'circle', color: 'blue', size: 'md' }],
-      ariaLabel: 'Hình tròn màu xanh dương',
-    },
-    {
-      id: 'c-opt-2',
-      visuals: [{ kind: 'shape', shape: 'triangle', color: 'red', size: 'md' }],
-      ariaLabel: 'Hình tam giác màu đỏ',
-    },
-    {
-      id: 'c-opt-3',
-      visuals: [{ kind: 'shape', shape: 'square', color: 'yellow', size: 'md' }],
-      ariaLabel: 'Hình vuông màu vàng',
-    },
-    {
-      id: 'c-opt-4',
-      visuals: [{ kind: 'shape', shape: 'star', color: 'green', size: 'md' }],
-      ariaLabel: 'Ngôi sao màu xanh lá',
-    },
-  ],
-  correctOptionId: 'c-opt-1',
-  pedagogicalHint:
-    'Bố/mẹ hãy hỏi con: Hình tròn xanh và hình vuông vàng đang đứng xen kẽ nhau như thế nào?',
-  difficultyLevel: 1,
-};
-
-const PHASE1_PARENT_PREVIEW_QUESTION: PuzzleQuestion = {
-  id: '00000000-0000-4000-8000-000000000002',
-  role: 'parent',
-  category: 'logic_sequence',
-  promptText: 'Tìm số tiếp theo của dãy quy luật:',
-  promptVisuals: [
-    { kind: 'text', label: '3' },
-    { kind: 'text', label: '7' },
-    { kind: 'text', label: '15' },
-    { kind: 'text', label: '31' },
-    { kind: 'slot', label: '?' },
-  ],
-  options: [
-    { id: 'p-opt-1', label: '61', ariaLabel: 'Đáp án 61' },
-    { id: 'p-opt-2', label: '62', ariaLabel: 'Đáp án 62' },
-    { id: 'p-opt-3', label: '63', ariaLabel: 'Đáp án 63' },
-    { id: 'p-opt-4', label: '64', ariaLabel: 'Đáp án 64' },
-  ],
-  correctOptionId: 'p-opt-3',
-  pedagogicalHint: 'Mỗi số tiếp theo bằng số trước nhân 2 rồi cộng thêm 1.',
-  difficultyLevel: 2,
-};
+import { raceRules, RaceSession } from '../../race-session';
 
 @Component({
   selector: 'app-race-game-page',
-  imports: [RaceTrackComponent, PlayerZoneComponent],
+  imports: [
+    RaceTrackComponent,
+    PlayerZoneComponent,
+    RouterLink,
+    OrientationGuardComponent,
+    VisualRendererComponent,
+  ],
   templateUrl: './race-game-page.component.html',
+  styleUrl: './race-game-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RaceGamePageComponent {
-  private readonly progressService = inject(ProgressService);
+  private readonly progress = inject(ProgressService);
+  private readonly sounds = inject(SoundService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly age = toSignal(inject(AgePreferenceService).getSelectedAge(), { requireSync: true })()!;
+  readonly session = new RaceSession(this.age);
+  readonly profile = toSignal(this.progress.getProfile());
+  readonly rules = raceRules;
+  readonly roles = ['child', 'parent'] as const;
+  readonly saving = signal<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  readonly leaving = signal(false);
+  readonly portrait = signal(false);
+  readonly clock = computed(() => {
+    const seconds = this.session.secondsLeft();
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  });
 
-  protected readonly profile = toSignal(this.progressService.getProfile());
-  protected readonly childQuestion = signal<PuzzleQuestion>(PHASE1_CHILD_PREVIEW_QUESTION);
-  protected readonly parentQuestion = signal<PuzzleQuestion>(PHASE1_PARENT_PREVIEW_QUESTION);
+  private resolveLeave?: (allow: boolean) => void;
+  private readonly media = window.matchMedia?.('(max-width: 1024px) and (orientation: portrait)');
 
-  protected readonly childStep = signal<number>(3);
-  protected readonly parentStep = signal<number>(4);
-  protected readonly totalSteps = signal<number>(10);
-
-  protected readonly childSelectedId = signal<string | null>(null);
-  protected readonly parentSelectedId = signal<string | null>(null);
-  protected readonly showHint = signal<boolean>(false);
-
-  protected onChildSelect(option: PuzzleOption): void {
-    this.childSelectedId.set(option.id);
+  constructor() {
+    const visibility = () => {
+      this.portrait.set(this.media?.matches ?? false);
+      if (document.hidden || this.portrait()) this.session.pause('break', performance.now());
+      this.checkResult();
+    };
+    visibility();
+    this.media?.addEventListener('change', visibility);
+    document.addEventListener('visibilitychange', visibility);
+    const timer = window.setInterval(() => {
+      this.session.tick(performance.now());
+      this.checkResult();
+    }, 100);
+    this.destroyRef.onDestroy(() => {
+      window.clearInterval(timer);
+      this.media?.removeEventListener('change', visibility);
+      document.removeEventListener('visibilitychange', visibility);
+      this.resolveLeave?.(false);
+    });
   }
 
-  protected onParentSelect(option: PuzzleOption): void {
-    this.parentSelectedId.set(option.id);
+  ready(role: PlayerRole): void {
+    if (this.portrait() || document.hidden) return;
+    this.sounds.unlock();
+    this.session.ready(role, performance.now());
   }
 
-  protected onToggleHint(): void {
-    this.showHint.update((visible) => !visible);
+  answer(role: PlayerRole, answer: { questionId: string; optionId: string }): void {
+    const feedback = this.session.answer(
+      role,
+      answer.questionId,
+      answer.optionId,
+      performance.now(),
+    );
+    if (feedback === 'correct') this.sounds.playCorrect();
+    if (feedback === 'wrong') this.sounds.playWrong();
+    this.checkResult();
+  }
+
+  hint(): void {
+    this.session.hint(performance.now());
+  }
+  resume(): void {
+    if (!this.portrait() && !document.hidden) this.session.resume(performance.now());
+  }
+
+  private checkResult(): void {
+    if (this.session.result() && this.saving() === 'idle') {
+      this.sounds.playVictory();
+      this.save();
+    }
+  }
+
+  save(): void {
+    const result = this.session.result();
+    if (!result || this.saving() === 'saved' || this.saving() === 'saving') return;
+    this.saving.set('saving');
+    this.progress
+      .recordMatchResult(result)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.saving.set('saved'),
+        error: () => this.saving.set('error'),
+      });
+  }
+
+  replay(): void {
+    if (this.saving() !== 'saved') return;
+    this.session.reset();
+    this.saving.set('idle');
+  }
+
+  confirmLeave(): boolean | Promise<boolean> {
+    this.checkResult();
+    if (this.saving() === 'saving') return false;
+    if (this.session.phase() === 'ready' || this.saving() === 'saved') return true;
+    this.session.pause('leave', performance.now());
+    this.checkResult();
+    if (this.saving() === 'saving') return false;
+    this.resolveLeave?.(false);
+    this.leaving.set(true);
+    return new Promise((resolve) => {
+      this.resolveLeave = resolve;
+    });
+  }
+
+  decideLeave(allow: boolean): void {
+    this.leaving.set(false);
+    if (!allow && this.session.paused() === 'leave') this.resume();
+    this.resolveLeave?.(allow);
+    this.resolveLeave = undefined;
   }
 }

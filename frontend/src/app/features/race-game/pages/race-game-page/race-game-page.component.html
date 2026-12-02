@@ -1,38 +1,145 @@
-<div class="h-full min-h-0 flex flex-col overflow-hidden bg-slate-100/70">
-  <!-- Đường đua 2 làn chung ở trên cùng -->
-  <app-race-track
-    [childName]="profile()?.childName ?? 'Bé Bi'"
-    [parentName]="profile()?.parentName ?? 'Bố / Mẹ'"
-    [childAvatar]="profile()?.childAvatar ?? '🐣'"
-    [parentAvatar]="profile()?.parentAvatar ?? '🦁'"
-    [childStep]="childStep()"
-    [parentStep]="parentStep()"
-    [totalSteps]="totalSteps()"
-  />
-
-  <!-- Đấu trường chia đôi 50/50 (Trái: Con — Phải: Bố/Mẹ) -->
-  <main class="flex-1 min-h-0 p-2 sm:p-3 lg:p-4">
-    <div class="mx-auto h-full max-w-7xl grid grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5">
-      <app-player-zone
-        role="child"
-        [playerName]="profile()?.childName ?? 'Bé Bi'"
-        [avatar]="profile()?.childAvatar ?? '🐣'"
-        [question]="childQuestion()"
-        [selectedOptionId]="childSelectedId()"
-        [showHintButton]="true"
-        [hintVisible]="showHint()"
-        (optionSelected)="onChildSelect($event)"
-        (hintToggled)="onToggleHint()"
-      />
-
-      <app-player-zone
-        role="parent"
-        [playerName]="profile()?.parentName ?? 'Bố / Mẹ'"
-        [avatar]="profile()?.parentAvatar ?? '🦁'"
-        [question]="parentQuestion()"
-        [selectedOptionId]="parentSelectedId()"
-        (optionSelected)="onParentSelect($event)"
-      />
-    </div>
-  </main>
-</div>
+<main class="race" [attr.inert]="portrait() || leaving() || session.paused() ? '' : null">
+  @switch (session.phase()) {
+    @case ('ready') {
+      <section class="lobby">
+        <h1>Đua tìm quy luật</h1>
+        <p>Bé {{ age }} tuổi · Ai đi đủ {{ rules.steps }} bước trước sẽ về đích.</p>
+        <div class="ready-grid">
+          @for (role of roles; track role) {
+            <div class="ready-card" [class.parent]="role === 'parent'">
+              <span class="avatar" aria-hidden="true">{{
+                role === 'child' ? profile()?.childAvatar : profile()?.parentAvatar
+              }}</span>
+              <h2>{{ role === 'child' ? 'Bé bên trái' : 'Bố/Mẹ bên phải' }}</h2>
+              <p>{{ role === 'child' ? 'Tìm hình còn thiếu' : 'Tìm số tiếp theo' }}</p>
+              <button type="button" [disabled]="session.lanes()[role].ready" (click)="ready(role)">
+                {{ session.lanes()[role].ready ? '✓ Đã sẵn sàng' : 'Sẵn sàng' }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+    @case ('countdown') {
+      <section class="lobby" role="status">
+        <h1>Cả nhà chuẩn bị!</h1>
+        <strong class="count">{{ session.countdown() }}</strong>
+      </section>
+    }
+    @case ('playing') {
+      <div class="playing">
+        <div class="timing">
+          <strong>Đua tìm quy luật</strong><b aria-label="Thời gian còn lại">◷ {{ clock() }}</b>
+        </div>
+        <app-race-track
+          [childName]="profile()?.childName ?? 'Bé'"
+          [parentName]="profile()?.parentName ?? 'Bố/Mẹ'"
+          [childStep]="session.lanes().child.correct"
+          [parentStep]="session.lanes().parent.correct"
+          [totalSteps]="rules.steps"
+          [childAvatar]="profile()?.childAvatar ?? '🐣'"
+          [parentAvatar]="profile()?.parentAvatar ?? '🦁'"
+        />
+        <div class="zones">
+          @for (role of roles; track role) {
+            <app-player-zone
+              [role]="role"
+              [lane]="session.lanes()[role]"
+              [name]="
+                role === 'child'
+                  ? (profile()?.childName ?? 'Bé')
+                  : (profile()?.parentName ?? 'Bố/Mẹ')
+              "
+              [avatar]="role === 'child' ? '🐣' : '🦁'"
+              (optionSelected)="answer(role, $event)"
+              (hintRequested)="hint()"
+            />
+          }
+        </div>
+      </div>
+    }
+    @case ('finished') {
+      @if (session.result(); as result) {
+        <section class="summary lobby" aria-labelledby="result-heading">
+          <span class="trophy" aria-hidden="true">🏁</span>
+          <h1 id="result-heading">
+            {{
+              result.winner === 'draw'
+                ? 'Cả nhà hòa nhau!'
+                : result.winner === 'child'
+                  ? 'Bé thắng rồi!'
+                  : 'Bố/Mẹ thắng rồi!'
+            }}
+          </h1>
+          <div class="scores">
+            <span
+              >🐣 Bé đúng <b>{{ result.childCorrectCount }}</b> câu</span
+            ><span
+              >🦁 Bố/Mẹ đúng <b>{{ result.parentCorrectCount }}</b> câu</span
+            >
+          </div>
+          @if (saving() === 'saved') {
+            <p class="stars">
+              ⭐ +{{ result.starsEarned }} Sao · Cả nhà có {{ profile()?.totalStars }} Sao
+            </p>
+            @if (!result.starsEarned) {
+              <p>Cả hai cùng trả lời ở ván sau để nhận Sao nhé!</p>
+            }
+          } @else if (saving() === 'error') {
+            <p role="alert">
+              Chưa lưu được kết quả. Kiểm tra dung lượng hoặc quyền lưu của trình duyệt rồi thử lại
+              nhé.
+            </p>
+            <button (click)="save()">Thử lưu lại</button>
+          } @else {
+            <p role="status">Đang lưu kết quả…</p>
+          }
+          <div class="actions">
+            <button [disabled]="saving() !== 'saved'" (click)="replay()">Chơi lại</button>
+            <a routerLink="/">Về trang chủ</a>
+          </div>
+        </section>
+      }
+    }
+  }
+</main>
+@if (portrait()) {
+  <app-orientation-guard />
+} @else if (leaving()) {
+  <div class="veil">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="leave-heading">
+      <h2 id="leave-heading">Rời ván chơi?</h2>
+      <p>
+        {{
+          saving() === 'error'
+            ? 'Kết quả của ván này chưa được lưu.'
+            : 'Ván đang chơi dở sẽ kết thúc và không cộng Sao.'
+        }}
+      </p>
+      <div class="actions">
+        <button (click)="decideLeave(false)">Ở lại</button
+        ><button class="secondary" (click)="decideLeave(true)">Rời ván</button>
+      </div>
+    </section>
+  </div>
+} @else if (session.paused(); as reason) {
+  <div class="veil">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+      @if (reason === 'hint') {
+        <h2 id="pause-heading">💡 Gợi ý cho Bố/Mẹ</h2>
+        <div
+          class="hint-sequence"
+          [class.grouped]="session.lanes().child.question.promptVisuals.length === 9"
+        >
+          @for (item of session.lanes().child.question.promptVisuals; track $index) {
+            <app-visual-renderer [item]="item" />
+          }
+        </div>
+        <p>{{ session.lanes().child.question.pedagogicalHint }}</p>
+      } @else {
+        <h2 id="pause-heading">Ván đua đang tạm dừng</h2>
+      }
+      <button (click)="resume()">Tiếp tục</button>
+    </section>
+  </div>
+}

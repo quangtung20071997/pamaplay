@@ -1,0 +1,118 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.lane {
+  background: #fff3d9;
+  border: 2px solid #e5c993;
+  border-radius: 20px;
+  padding: clamp(8px, 1.4vw, 20px);
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+  gap: clamp(5px, 1vh, 14px);
+  height: 100%;
+}
+.lane.adult {
+  background: #e9effb;
+  border-color: #bfcdea;
+}
+h2,
+p {
+  font-weight: 850;
+}
+h2 {
+  color: #534634;
+}
+.adult h2 {
+  color: #344666;
+}
+.puzzle {
+  min-height: 66px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background: white;
+  border-radius: 14px;
+  padding: 5px;
+}
+.sequence {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  margin-top: 5px;
+}
+.sequence.groups app-visual-renderer {
+  width: clamp(16px, 3.15vw, 36px);
+}
+.sequence.groups app-visual-renderer:nth-child(3n + 1):not(:first-child) {
+  margin-left: clamp(2px, 0.6vw, 9px);
+}
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(5px, 1vh, 12px);
+}
+.answers button {
+  background: white;
+  border: 2px solid #d7c69f;
+  border-bottom-width: 4px;
+  border-radius: 14px;
+  min-height: clamp(48px, 11vh, 95px);
+  font-weight: 900;
+  font-size: clamp(18px, 2.4vw, 34px);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+.adult .answers button {
+  border-color: #b7c7df;
+}
+.answers button.correct {
+  background: #d3edcc;
+  border-color: #44804a;
+}
+.answers button.wrong {
+  background: #ffe1d7;
+  border-color: #b6573c;
+}
+.feedback {
+  min-height: 32px;
+  font-weight: 800;
+  text-align: center;
+}
+.hint {
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 5px 12px;
+  background: #ffe198;
+  color: #5b3d0b;
+}
+@media (max-height: 500px) {
+  .lane {
+    padding: 5px 8px;
+    gap: 3px;
+    border-radius: 12px;
+  }
+  h2,
+  p,
+  .feedback {
+    font-size: 13px;
+  }
+  .sequence {
+    margin-top: 0;
+  }
+  .puzzle {
+    min-height: 48px;
+    padding: 2px;
+  }
+  .feedback {
+    min-height: 24px;
+  }
+  .hint {
+    padding: 3px 8px;
+  }
+}

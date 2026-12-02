@@ -1,0 +1,45 @@
+<main class="home">
+  <div class="home-layout">
+    <section class="intro">
+      <div class="poster" aria-hidden="true">
+        <div class="poster-track track-one"></div>
+        <div class="poster-track track-two"></div>
+        <span class="runner chick">🐣</span><span class="runner lion">🦁</span>
+        <span class="flag">🏁</span>
+      </div>
+      <h1>Đua tìm <em>quy luật</em></h1>
+      <p>Bé tìm hình, bố mẹ tìm số. Cả nhà cùng đua trên một màn hình!</p>
+    </section>
+    <section class="setup" aria-labelledby="age-title">
+      <h2 id="age-title">Bé mấy tuổi?</h2>
+      <p>Chọn tuổi để bé nhận câu đố vừa sức.</p>
+      <div class="age-options" role="group" aria-labelledby="age-title">
+        @for (value of ages; track value) {
+          <button type="button" [attr.aria-pressed]="age() === value" (click)="select(value)">
+            <strong>{{ value }}</strong> tuổi
+          </button>
+        }
+      </div>
+      <div class="preview" aria-live="polite">
+        <b>{{
+          age() ? 'Thử nhìn quy luật của bé ' + age() + ' tuổi' : 'Bé sẽ tìm hình còn thiếu'
+        }}</b>
+        <div class="pattern" [class.grouped]="preview().length === 9">
+          @for (item of preview(); track $index) {
+            <app-visual-renderer [item]="item" />
+          }
+        </div>
+      </div>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      @if (age()) {
+        <a class="start" routerLink="/race">Vào chơi <span aria-hidden="true">→</span></a>
+      } @else {
+        <button type="button" class="start" disabled>
+          Vào chơi <span aria-hidden="true">→</span>
+        </button>
+      }
+    </section>
+  </div>
+</main>

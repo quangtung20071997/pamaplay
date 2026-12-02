@@ -1,0 +1,166 @@
+:host {
+  display: block;
+  height: 100%;
+  color: #263d34;
+}
+.race {
+  height: 100%;
+  overflow: auto;
+  background: #fff9ec;
+}
+.lobby {
+  min-height: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+h1,
+h2 {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+h1 {
+  font-size: clamp(27px, 4.5vw, 56px);
+}
+h2 {
+  font-size: clamp(20px, 3vw, 34px);
+}
+.ready-grid,
+.scores,
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+}
+.ready-grid {
+  width: min(100%, 820px);
+}
+.ready-card {
+  flex: 1;
+  border-radius: 22px;
+  padding: clamp(14px, 4vh, 36px);
+  background: #ffebba;
+  border: 2px solid #d2b174;
+}
+.ready-card.parent {
+  background: #e2eafb;
+  border-color: #aec0df;
+}
+.ready-card p,
+.dialog p {
+  margin: 8px 0 15px;
+}
+.avatar,
+.trophy {
+  font-size: clamp(28px, 6vh, 72px);
+}
+button,
+.actions a {
+  border-radius: 12px;
+  font-weight: 850;
+  padding: 10px 20px;
+  background: #285f43;
+  color: white;
+  cursor: pointer;
+}
+button:disabled {
+  background: #dce6d9;
+  color: #53664d;
+}
+.actions a,
+button.secondary {
+  color: #314735;
+  background: #edf0e7;
+}
+.count {
+  font-size: clamp(70px, 19vh, 160px);
+  color: #b95728;
+}
+.playing {
+  height: 100%;
+  min-height: 282px;
+  display: flex;
+  flex-direction: column;
+}
+.timing {
+  margin: 0 auto;
+  width: min(100%, 1180px);
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 16px;
+}
+.timing b {
+  font-variant-numeric: tabular-nums;
+}
+.zones {
+  flex: 1;
+  width: min(100%, 1250px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 auto;
+  padding: clamp(4px, 1.5vh, 18px);
+  gap: clamp(6px, 1vw, 16px);
+}
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #18332983;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 12px;
+}
+.dialog {
+  width: min(100%, 510px);
+  text-align: center;
+  border-radius: 20px;
+  padding: 22px;
+  background: #fffcf4;
+  box-shadow: 0 12px 38px #21312332;
+}
+.dialog h2 {
+  margin-bottom: 12px;
+}
+.hint-sequence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0;
+}
+.hint-sequence app-visual-renderer {
+  max-width: 9%;
+}
+.hint-sequence.grouped app-visual-renderer:nth-child(3n + 1):not(:first-child) {
+  margin-left: 5px;
+}
+.scores {
+  flex-wrap: wrap;
+}
+.scores span,
+.stars {
+  background: #fff0c5;
+  padding: 9px 15px;
+  border-radius: 12px;
+}
+.stars {
+  font-weight: 900;
+}
+@media (max-height: 500px) {
+  .lobby {
+    padding: 9px;
+    gap: 5px;
+  }
+  .ready-card {
+    padding: 7px 14px;
+  }
+  .timing {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}

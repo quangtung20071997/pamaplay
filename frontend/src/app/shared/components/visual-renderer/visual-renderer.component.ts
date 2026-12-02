@@ -15,6 +15,7 @@ const COLOR_HEX_MAP: Record<VisualColor, { fill: string; stroke: string }> = {
 @Component({
   selector: 'app-visual-renderer',
   templateUrl: './visual-renderer.component.html',
+  styles: [':host { display: inline-flex; justify-content: center; align-items: center; min-width: 0; } svg, span { max-width: 100%; } svg { height: auto; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VisualRendererComponent {
