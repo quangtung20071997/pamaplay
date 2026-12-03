@@ -40,6 +40,10 @@ h2 {
 .ready-grid {
   width: min(100%, 820px);
 }
+.key-grid .confirmed {
+  background: #285f43;
+  color: white;
+}
 .ready-card {
   flex: 1;
   border-radius: 22px;
@@ -91,11 +95,19 @@ button.secondary {
   margin: 0 auto;
   width: min(100%, 1180px);
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
   padding: 4px 16px;
 }
 .timing b {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+.timing .pause {
+  padding: 3px 10px;
+  background: #e7ebdf;
+  color: #324b3d;
+  font-size: 0.85em;
 }
 .zones {
   flex: 1;
@@ -106,23 +118,33 @@ button.secondary {
   padding: clamp(4px, 1.5vh, 18px);
   gap: clamp(6px, 1vw, 16px);
 }
-.veil {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
+.dialog::backdrop {
   background: #18332983;
-  display: grid;
-  place-items: center;
-  overflow: auto;
-  padding: 12px;
 }
 .dialog {
-  width: min(100%, 510px);
+  margin: auto;
+  width: min(calc(100% - 24px), 510px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  color: inherit;
   text-align: center;
   border-radius: 20px;
   padding: 22px;
   background: #fffcf4;
   box-shadow: 0 12px 38px #21312332;
+}
+.dialog.rotate {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #2254aa;
+  outline-offset: 2px;
 }
 .dialog h2 {
   margin-bottom: 12px;
@@ -162,5 +184,110 @@ button.secondary {
   .timing {
     padding: 0 12px;
     font-size: 13px;
+  }
+}
+.level-picker {
+  margin: 0 auto 6px;
+  border: 0;
+  padding: 0;
+}
+.level-picker legend {
+  font-size: 0.86rem;
+  font-weight: 800;
+  margin: auto;
+}
+.level-picker div {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.level-picker button {
+  min-height: 40px;
+  padding: 5px 9px;
+  color: #344666;
+  background: white;
+  border: 1px solid #acbed9;
+}
+.level-picker [aria-pressed='true'] {
+  background: #344d79;
+  color: white;
+}
+.ready-card .level-example {
+  font-size: 0.88rem;
+}
+.round-stats {
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.85rem;
+}
+.round-stats summary {
+  cursor: pointer;
+  padding: 8px;
+  font-weight: 800;
+}
+.round-stats table {
+  border-collapse: collapse;
+  background: white;
+}
+.round-stats td,
+.round-stats th {
+  padding: 4px 7px;
+  border: 1px solid #e2dccd;
+}
+.round-stats caption {
+  padding: 4px;
+}
+@media (max-height: 500px) {
+  .ready-card p {
+    margin: 3px 0;
+  }
+  .level-picker button {
+    min-height: 32px;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .ready-lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    padding: 6px 12px;
+    gap: 2px 12px;
+  }
+  .ready-lobby > p {
+    grid-column: 1;
+    font-size: 13px;
+  }
+  .control-choice {
+    grid-area: 1 / 2 / span 2 / 3;
+    align-self: center;
+  }
+  .control-choice small {
+    max-width: 260px;
+    font-size: 11px;
+  }
+  .ready-grid {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: 3px;
+  }
+  .ready-card.parent {
+    position: relative;
+  }
+  .ready-card .key-grid {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    grid-template-columns: repeat(2, 18px);
+    gap: 2px;
+  }
+  .ready-card .avatar {
+    display: none;
+  }
+  .ready-card h2 {
+    font-size: 20px;
+  }
+  .ready-lobby h1 {
+    font-size: 24px;
   }
 }

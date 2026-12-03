@@ -2,33 +2,37 @@ import { inject } from '@angular/core';
 import { map, take } from 'rxjs';
 import { AgePreferenceService } from './core/services/age-preference.service';
 import type { RaceGamePageComponent } from './features/race-game/pages/race-game-page/race-game-page.component';
-import { CanDeactivateFn, Router, Routes } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, Router, Routes } from '@angular/router';
+import { availableAt, games, GameId, FamilyGameId } from './core/models/game-library';
+import type { FamilyGamePage } from './features/family-games/family-game.page';
 
 const leaveRace: CanDeactivateFn<RaceGamePageComponent> = (page) => page.confirmLeave();
+const leaveFamilyGame: CanDeactivateFn<FamilyGamePage> = (page) => page.confirmLeave();
+const ageGuard =
+  (game: GameId): CanActivateFn =>
+  () => {
+    const home = inject(Router).parseUrl('/');
+    return inject(AgePreferenceService)
+      .getSelectedAge()
+      .pipe(
+        take(1),
+        map((age) => availableAt(game, age) || home),
+      );
+  };
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'PamaPlay — Cùng nhau tìm quy luật',
+    title: 'PamaPlay — Cả nhà cùng chơi',
     loadComponent: () =>
       import('./features/home/pages/home-page/home-page.component').then(
         (m) => m.HomePageComponent,
       ),
   },
   {
-    path: 'race',
-    canActivate: [
-      () => {
-        const home = inject(Router).parseUrl('/');
-        return inject(AgePreferenceService)
-          .getSelectedAge()
-          .pipe(
-            take(1),
-            map((age) => age !== null || home),
-          );
-      },
-    ],
+    path: games.race.path,
+    canActivate: [ageGuard('race')],
     canDeactivate: [leaveRace],
     title: 'Đua Giải Đố — PamaPlay',
     loadComponent: () =>
@@ -36,6 +40,15 @@ export const routes: Routes = [
         (m) => m.RaceGamePageComponent,
       ),
   },
+  ...(['tidy', 'pairs'] satisfies FamilyGameId[]).map((id) => ({
+    path: games[id].path,
+    title: games[id].name + ' — PamaPlay',
+    data: { game: id },
+    canActivate: [ageGuard(id)],
+    canDeactivate: [leaveFamilyGame],
+    loadComponent: () =>
+      import('./features/family-games/family-game.page').then((m) => m.FamilyGamePage),
+  })),
   {
     path: 'rewards',
     title: 'Phần Thưởng Gia Đình — PamaPlay',

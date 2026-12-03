@@ -1,8 +1,10 @@
 import { computed, signal, WritableSignal } from '@angular/core';
 import { ChildPatternGenerator } from '../../core/engines/child-pattern.generator';
-import { ParentSequenceGenerator } from '../../core/engines/parent-sequence.generator';
+import { ParentQuestionDeck } from '../../core/engines/parent-questions';
+import { ParentLevel } from '../../core/models/parent-level';
+import { ParentRound } from './parent-round';
 import { newId } from '../../core/engines/puzzle-tools';
-import { MatchResultDto, PlayerRole, PuzzleQuestion } from '../../core/models';
+import { RaceResultDto, PlayerRole, PuzzleQuestion } from '../../core/models';
 import { ChildAge, levelForAge } from '../../core/models/child-age';
 
 export const raceRules = { steps: 10, durationMs: 180_000, stars: 5, feedbackMs: 420 };
@@ -36,13 +38,16 @@ function lane(question: PuzzleQuestion): Lane {
 
 export class RaceSession {
   private readonly childGenerator = new ChildPatternGenerator();
-  private readonly parentGenerator = new ParentSequenceGenerator();
+  private readonly parentGenerator = new ParentQuestionDeck();
+  private parentRound = new ParentRound();
+  readonly parentSummary = signal<ReturnType<ParentRound['summarize']> | null>(null);
+  readonly parentLevel = signal<ParentLevel>(1);
   readonly lanes: WritableSignal<Record<PlayerRole, Lane>>;
   readonly phase = signal<RacePhase>('ready');
   readonly paused = signal<PauseReason | null>(null);
   readonly countdown = signal(3);
   readonly secondsLeft = signal(raceRules.durationMs / 1000);
-  readonly result = signal<MatchResultDto | null>(null);
+  readonly result = signal<RaceResultDto | null>(null);
   readonly canHint = computed(() => this.lanes().child.streak >= 2);
   private age: ChildAge;
   private id = newId();
@@ -51,19 +56,39 @@ export class RaceSession {
   private lastTick = 0;
   private hints = 0;
 
-  constructor(age: ChildAge) {
+  constructor(
+    age: ChildAge,
+    level: ParentLevel = 1,
+    private previousStrong: ParentLevel | null = null,
+    private opening = true,
+  ) {
     this.age = age;
+    this.parentLevel.set(level);
+    this.parentGenerator.reset(this.opening && level === 1);
     this.lanes = signal(this.freshLanes());
   }
 
   private freshLanes(): Record<PlayerRole, Lane> {
     return {
       child: lane(this.childGenerator.generate(levelForAge(this.age))),
-      parent: lane(this.parentGenerator.generate()),
+      parent: lane(this.parentGenerator.next(this.parentLevel())),
     };
   }
 
-  reset(): void {
+  selectParentLevel(level: ParentLevel): void {
+    if (this.phase() !== 'ready' || this.lanes().parent.ready || this.parentLevel() === level)
+      return;
+    this.parentLevel.set(level);
+    this.parentGenerator.reset(this.opening && level === 1);
+    this.setLane('parent', lane(this.parentGenerator.next(level)));
+  }
+
+  reset(level: ParentLevel = this.parentLevel()): void {
+    this.opening = false;
+    this.parentLevel.set(level);
+    this.parentGenerator.reset(false);
+    this.parentRound = new ParentRound();
+    this.parentSummary.set(null);
     this.id = newId();
     this.elapsed = 0;
     this.countdownLeft = 3000;
@@ -93,7 +118,8 @@ export class RaceSession {
     if (this.paused() || (this.phase() !== 'playing' && this.phase() !== 'countdown')) return;
     let delta = Math.max(0, now - this.lastTick);
     this.lastTick = now;
-    if (this.phase() === 'countdown') {
+    const starting = this.phase() === 'countdown';
+    if (starting) {
       this.countdownLeft -= delta;
       if (this.countdownLeft > 0) {
         this.countdown.set(Math.ceil(this.countdownLeft / 1000));
@@ -108,6 +134,7 @@ export class RaceSession {
       this.finish();
       return;
     }
+    if (starting) this.parentRound.show(this.lanes().parent.question, this.elapsed);
     for (const role of ['child', 'parent'] as const) {
       const current = this.lanes()[role];
       if (!current.feedback || this.elapsed < current.feedbackUntil) continue;
@@ -116,7 +143,8 @@ export class RaceSession {
         question =
           role === 'child'
             ? this.childGenerator.generate(levelForAge(this.age))
-            : this.parentGenerator.generate();
+            : this.parentGenerator.next(this.parentLevel());
+        if (role === 'parent') this.parentRound.show(question, this.elapsed);
       }
       this.setLane(role, { ...current, question, feedback: null, selected: null });
     }
@@ -135,6 +163,7 @@ export class RaceSession {
       return null;
     const correct = optionId === current.question.correctOptionId;
     const feedback = correct ? 'correct' : 'wrong';
+    if (role === 'parent') this.parentRound.answer(correct, this.elapsed);
     const updated: Lane = {
       ...current,
       selected: optionId,
@@ -148,6 +177,29 @@ export class RaceSession {
     this.setLane(role, updated);
     if (updated.correct >= raceRules.steps) this.finish();
     return feedback;
+  }
+
+  swapParent(questionId: string, now: number): void {
+    this.tick(now);
+    const current = this.lanes().parent;
+    if (
+      this.phase() !== 'playing' ||
+      this.paused() ||
+      current.streak < 2 ||
+      current.question.id !== questionId
+    )
+      return;
+    this.parentRound.swap();
+    const question = this.parentGenerator.next(1);
+    this.parentRound.show(question, this.elapsed);
+    this.setLane('parent', {
+      ...current,
+      question,
+      streak: 0,
+      selected: null,
+      feedback: null,
+      feedbackUntil: 0,
+    });
   }
 
   pause(reason: PauseReason, now: number): void {
@@ -175,6 +227,14 @@ export class RaceSession {
   private finish(): void {
     const { child, parent } = this.lanes();
     const bothPlayed = child.correct + child.wrong > 0 && parent.correct + parent.wrong > 0;
+    const summary = this.parentRound.summarize(
+      this.parentLevel(),
+      parent.correct,
+      child.correct,
+      this.previousStrong,
+    );
+    this.parentSummary.set(summary);
+    this.previousStrong = summary.strongLevel;
     this.phase.set('finished');
     this.result.set({
       id: this.id,

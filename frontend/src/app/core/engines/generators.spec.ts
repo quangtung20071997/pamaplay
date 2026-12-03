@@ -1,5 +1,7 @@
 import { ChildPatternGenerator } from './child-pattern.generator';
-import { ParentSequenceGenerator } from './parent-sequence.generator';
+import { ParentQuestionDeck, parentKinds } from './parent-questions';
+import { parentLevels } from '../models/parent-level';
+import { PuzzleQuestion } from '../models';
 
 function seededRandom(seed: number) {
   return () => {
@@ -37,17 +39,106 @@ describe('Các quy luật sinh đề', () => {
       }
     });
   }
-  it('recovers the correct numeric answer from each of 1,000 adult sequences', () => {
-    const engine = new ParentSequenceGenerator(seededRandom(18));
-    for (let index = 0; index < 1000; index++) {
-      const question = engine.generate();
-      const [a, b, c, d] = question.promptVisuals.map((item) => Number(item.label));
-      const factor = (c - b) / (b - a);
-      const extra = b - a * factor;
-      expect(c * factor + extra).toBe(d);
-      expect(question.correctOptionId).toBe(String(d * factor + extra));
-      expect(new Set(question.options.map((option) => option.label)).size).toBe(4);
-      expect(question.options.some((option) => option.id === question.correctOptionId)).toBe(true);
+});
+
+function expression(label: string): number {
+  const [left, op, right] = label.split(' ');
+  if (!op) return Number(left);
+  return op === '+' ? Number(left) + Number(right) : Number(left) - Number(right);
+}
+
+function solve(question: PuzzleQuestion): string {
+  if (question.category === 'matching') {
+    const groups = question.visualGroups!.map((group) => group.map((item) => item.shape!));
+    expect(groups.map((group) => group.length)).toEqual(
+      question.difficultyLevel === 1 ? [2, 2] : question.difficultyLevel === 2 ? [2, 3] : [3, 3],
+    );
+    const common = groups[0].filter((shape) => groups[1].includes(shape));
+    expect(common.length).toBe(1);
+    const choices = question.options.map((option) => option.visuals![0].shape);
+    for (const group of groups)
+      expect(group.some((shape) => shape !== common[0] && choices.includes(shape))).toBe(true);
+    expect(question.options.map((option) => option.visuals![0].shape)).toContain(common[0]);
+    return common[0];
+  }
+  if (question.category === 'comparison') {
+    const values = question.options.map((option) => expression(option.label!));
+    expect(new Set(values).size).toBe(4);
+    expect(question.options.filter((option) => option.label!.includes(' ')).length).toBe(
+      question.difficultyLevel - 1,
+    );
+    return question.options[values.indexOf(Math.max(...values))].id;
+  }
+  if (question.category === 'logic_sequence') {
+    const numbers = question.promptVisuals.slice(0, -1).map((item) => Number(item.label));
+    const diffs = numbers.slice(1).map((n, i) => n - numbers[i]);
+    const period = question.difficultyLevel === 3 ? 2 : 1;
+    expect(numbers.length).toBe(period === 2 ? 5 : 4);
+    if (period === 2) expect(diffs[0]).not.toBe(diffs[1]);
+    for (let i = period; i < diffs.length; i++) expect(diffs[i]).toBe(diffs[i - period]);
+    if (question.difficultyLevel === 1) expect([1, 2, 5]).toContain(diffs[0]);
+    return String(numbers[numbers.length - 1] + diffs[diffs.length % period]);
+  }
+  const [a, b, c] = question.promptText.match(/\d+/g)!.map(Number);
+  if (question.promptText.includes('nghìn')) return String(b - a);
+  if (question.promptText.includes('chiếc ghế')) return String(a - b);
+  return String(a + b - (c ?? 0));
+}
+
+describe('Bộ câu hỏi phụ huynh', () => {
+  for (const level of parentLevels) {
+    for (const [index, kind] of parentKinds.entries()) {
+      it('validates 1,000 ' + kind + ' questions at level ' + level, () => {
+        const deck = new ParentQuestionDeck(seededRandom(level * 16 + index));
+        const positions = new Set<number>();
+        for (let i = 0; i < 1000; i++) {
+          const q = deck.draw(kind, level);
+          expect(q.role).toBe('parent');
+          expect(q.category).toBe(kind);
+          expect(q.difficultyLevel).toBe(level);
+          expect(q.options.length).toBe(4);
+          expect(new Set(q.options.map((o) => o.ariaLabel)).size).toBe(4);
+          expect(new Set(q.options.map((o) => o.id)).size).toBe(4);
+          const solved = solve(q);
+          expect(q.correctOptionId).toBe(solved);
+          const pos = q.options.findIndex((o) => o.id === solved);
+          expect(pos).toBeGreaterThanOrEqual(0);
+          positions.add(pos);
+          if (kind !== 'matching') {
+            const limit = [20, 50, 100][level - 1];
+            for (const option of q.options) {
+              const displayed =
+                kind === 'comparison'
+                  ? expression(option.label!)
+                  : Number.parseInt(option.label!, 10);
+              expect(displayed).toBe(Number(option.id));
+              expect(displayed >= 0 && displayed <= limit).toBe(true);
+            }
+          }
+        }
+        expect(positions.size).toBe(4);
+      });
+    }
+  }
+  it('starts with matching and counting, balances ten turns, and avoids repeated questions', () => {
+    const deck = new ParentQuestionDeck(seededRandom(12));
+    for (let round = 0; round < 20; round++) {
+      deck.reset(round === 0);
+      const prompts = Array.from({ length: 10 }, () => deck.next(1));
+      const kinds = prompts.map((q) => q.category);
+      if (!round) expect(kinds.slice(0, 2)).toEqual(['matching', 'logic_sequence']);
+      expect(kinds.slice(1).every((kind, i) => kind !== kinds[i])).toBe(true);
+      for (const kind of parentKinds)
+        expect([2, 3]).toContain(kinds.filter((k) => k === kind).length);
+      const keys = prompts.map((q) =>
+        JSON.stringify([
+          q.promptText,
+          q.promptVisuals,
+          q.visualGroups,
+          q.options.map((o) => o.id).sort(),
+        ]),
+      );
+      expect(new Set(keys).size).toBe(10);
     }
   });
 });

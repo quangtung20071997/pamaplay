@@ -1,0 +1,287 @@
+<main #surface class="family" tabindex="-1" [class.memory]="id === 'pairs'">
+  @if (phase() === 'lobby') {
+    <section class="lobby panel">
+      <a routerLink="/" class="font-bold text-green-900 underline">← Chọn trò khác</a>
+      <div class="cover flex w-full items-center justify-center rounded-2xl p-3" aria-hidden="true">
+        @for (icon of game.art; track $index) {
+          <span>{{ icon }}</span>
+        }
+      </div>
+      <h1>{{ game.name }}</h1>
+      <p>{{ game.descriptions[level()] }}</p>
+      <div class="level flex flex-wrap items-center justify-center gap-2">
+        <button (click)="adjust(-1)" [disabled]="level() === 3">Dễ hơn</button>
+        <strong aria-live="polite"
+          >{{ level() === age ? 'Vừa sức' : 'Mức thử' }} · {{ level() }} tuổi</strong
+        >
+        <button (click)="adjust(1)" [disabled]="level() === 7">Thử thêm</button>
+      </div>
+      <app-control-picker [(keyboard)]="keyboard" />
+      <p>
+        {{
+          keyboard()
+            ? 'Bé dùng chuột. Bố mẹ dùng bàn phím theo nhãn trên bàn chơi.'
+            : 'Bé chơi bên trái, bố mẹ chơi bên phải. Cả hai cùng chạm hoặc nhấp.'
+        }}
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-2 actions">
+        <button class="secondary" (click)="start(true)">Chơi thử một lượt</button
+        ><button class="primary" (click)="start()">Bắt đầu chơi</button>
+      </div>
+    </section>
+  } @else if (phase() === 'finished') {
+    @if (result(); as r) {
+      <section class="lobby panel summary" aria-live="polite">
+        <div
+          class="cover flex w-full items-center justify-center rounded-2xl p-3"
+          aria-hidden="true"
+        >
+          {{ id === 'tidy' ? '🧺' : '🃏' }} ⭐
+        </div>
+        <h1>Cả nhà làm được rồi!</h1>
+        <p>
+          {{
+            id === 'tidy'
+              ? 'Cả nhà đã cất đủ ' + r.completedTasks + ' món đồ.'
+              : 'Cả nhà đã tìm đủ ' + r.completedTasks + ' đôi bạn.'
+          }}
+        </p>
+        @if (saving() === 'saved') {
+          <strong class="prize">⭐ +{{ r.starsEarned }} Sao gia đình</strong>
+        } @else if (saving() === 'error') {
+          <p role="alert">Chưa lưu được Sao trên máy này.</p>
+          <button (click)="save()">Thử lưu lại</button>
+        } @else {
+          <p role="status">Đang lưu Sao…</p>
+        }
+        <div class="flex flex-wrap items-center justify-center gap-2 actions">
+          <a routerLink="/" class="secondary">Chọn trò khác</a
+          ><button class="primary" [disabled]="saving() !== 'saved'" (click)="lobby()">
+            Chơi lại
+          </button>
+        </div>
+      </section>
+    }
+  } @else if (board(); as b) {
+    <section class="mx-auto max-w-[1120px]">
+      <header class="bar flex flex-wrap items-center gap-2">
+        <h1>{{ game.name }}</h1>
+        <b>{{
+          phase() === 'practice'
+            ? 'Lượt mẫu'
+            : b.done + ' / ' + b.total + (id === 'tidy' ? ' món' : ' đôi')
+        }}</b>
+        <button class="secondary" (click)="pause()">Tạm dừng</button>
+      </header>
+      @if (phase() === 'practice' && b.done === b.total) {
+        <section class="panel sample-done mx-auto my-5 max-w-lg">
+          <h2>Đã xong lượt mẫu!</h2>
+          <button class="primary" (click)="start()">Chơi ván thật</button>
+        </section>
+      } @else {
+        <div class="prompt flex flex-wrap items-center justify-center gap-2" aria-live="polite">
+          <strong>{{ instruction() }}</strong>
+          @if (canSpeak && !sound.isMuted()) {
+            <button (click)="speak()" aria-label="Nghe lại hướng dẫn">🔊</button>
+          }
+        </div>
+        @if (voiceUnavailable()) {
+          <p role="status" class="text-center">
+            Máy chưa phát được lời hướng dẫn. Bố mẹ đọc cùng bé nhé.
+          </p>
+        }
+        @if (b.kind === 'tidy') {
+          @if (b.newRule) {
+            <div class="panel sample-done mx-auto my-5 max-w-lg">
+              <h2>Đổi cách xếp</h2>
+              <p>▫️ Nhỏ · ◻️ Vừa · ⬜ Lớn</p>
+              <button class="primary" (click)="continueBoard()">Đã hiểu, chơi tiếp</button>
+            </div>
+          } @else {
+            <div class="lanes">
+              <section class="lane kid">
+                <h2>🐣 Bé <small>Chọn giỏ</small></h2>
+                <div class="item-tray" aria-live="polite">
+                  @if (b.active; as item) {
+                    <span
+                      class="object"
+                      [attr.data-size]="b.rule.includes('size') ? item.size : null"
+                      aria-hidden="true"
+                      >{{ item.icon }}</span
+                    >
+                    <b
+                      >{{ item.name
+                      }}{{ b.rule.includes('size') ? ' · ' + sizeNames[item.size] : '' }}</b
+                    >
+                  } @else if (b.lastFiled) {
+                    <span class="filed" aria-hidden="true">{{ b.lastFiled.icon }} → 🧺</span
+                    ><b>Đã cất {{ b.lastFiled.name.toLowerCase() }}</b>
+                  } @else {
+                    <span aria-hidden="true">👐</span><b>Chờ món của bố mẹ</b>
+                  }
+                </div>
+                <div class="choices">
+                  @for (bin of bins(); track bin.key) {
+                    <button
+                      class="tile bin"
+                      [disabled]="!b.active"
+                      [attr.data-bin]="bin.key"
+                      [playChoice]="b.active ? token() : null"
+                      (chosen)="choose('child', $index, $event)"
+                    >
+                      <span
+                        class="picture"
+                        [attr.data-size]="bin.size ?? null"
+                        aria-hidden="true"
+                        >{{ bin.icon }}</span><span
+                        class="rounded-b-xl border-b-4 border-amber-400 bg-amber-100 px-3 py-1"
+                        >🧺 {{ bin.name }}</span
+                      >
+                    </button>
+                  }
+                </div>
+              </section>
+              <section class="lane adult">
+                <h2>🦁 Bố/Mẹ <small>Chọn món trên kệ</small></h2>
+                <div class="choices offers rounded-b-md border-b-8 border-amber-700/50 pb-1">
+                  @for (item of b.shelf.slice(0, 2); track item.id) {
+                    <button
+                      class="tile"
+                      [class.picked]="b.active?.id === item.id"
+                      [disabled]="!!b.active"
+                      [playChoice]="token()"
+                      [allowPointer]="!keyboard()"
+                      (chosen)="choose('parent', $index, $event)"
+                      [attr.data-offer]="item.id"
+                    >
+                      @if (keyboard()) {
+                        <kbd>Phím {{ $index + 1 }}</kbd>
+                      }
+                      <span
+                        class="object"
+                        [attr.data-size]="b.rule.includes('size') ? item.size : null"
+                        aria-hidden="true"
+                        >{{ item.icon }}</span><span
+                        >{{ item.name
+                        }}{{ b.rule.includes('size') ? ' · ' + sizeNames[item.size] : '' }}</span
+                      >
+                    </button>
+                  }
+                </div>
+              </section>
+            </div>
+          }
+        } @else {
+          <div class="lanes">
+            @for (role of roles; track role) {
+              <section
+                class="lane"
+                [class.kid]="role === 'child'"
+                [class.adult]="role === 'parent'"
+              >
+                <h2>
+                  {{ role === 'child' ? '🐣 Bé' : '🦁 Bố/Mẹ' }}
+                  @if (role === 'parent' && keyboard()) {
+                    <small>{{
+                      b.total > 4 ? 'Mũi tên chọn ô · Enter để lật' : 'Dùng phím có số trên thẻ'
+                    }}</small>
+                  }
+                </h2>
+                <div class="cards" [class.six]="b.total > 4">
+                  @for (card of b.cards[role]; track card.icon) {
+                    @let matched = b.matched.includes(card.icon);
+                    @let shown =
+                      matched ||
+                      b.peek ||
+                      b.picked[role] === $index ||
+                      (role === 'parent' && b.age === 3);
+                    <button
+                      class="tile card"
+                      [class.face]="shown"
+                      [class.matched]="matched"
+                      [class.picked]="b.picked[role] === $index"
+                      [class.cursor]="
+                        role === 'parent' && keyboard() && b.total > 4 && cursor() === $index
+                      "
+                      [attr.data-role]="role"
+                      [attr.data-slot]="$index"
+                      [attr.aria-label]="
+                        'Thẻ ' +
+                        ($index + 1) +
+                        (shown ? ' · ' + card.name : ' đang úp') +
+                        (matched ? ' · đã ghép' : '')
+                      "
+                      [disabled]="b.peek || matched || b.picked[role] !== null"
+                      [playChoice]="token()"
+                      [allowPointer]="role === 'child' || !keyboard()"
+                      (chosen)="choose(role, $index, $event)"
+                    >
+                      @if (role === 'parent' && keyboard() && b.total <= 4) {
+                        <kbd>Phím {{ $index + 1 }}</kbd>
+                      }
+                      <span class="face-icon" aria-hidden="true">{{
+                        shown ? card.icon : '✿'
+                      }}</span>
+                      @if (matched) {
+                        <span class="tick" aria-hidden="true">✓</span>
+                      }
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 actions card-actions mt-2">
+            @if (b.peek) {
+              <button class="primary" (click)="continueBoard()">Úp thẻ và chơi</button>
+            } @else if (missedPair(b)) {
+              <button class="primary" (click)="continueBoard()">Úp lại để tìm tiếp</button>
+            } @else {
+              <button class="secondary" (click)="showCards()">Xem lại các hình</button>
+            }
+          </div>
+        }
+        <footer class="mt-2 flex flex-wrap items-center justify-center gap-2">
+          @if (b.errors >= 2) {
+            <button class="secondary" (click)="help()">💡 Gợi ý cho bố mẹ</button>
+          }
+          @if (phase() === 'practice') {
+            <button class="secondary" (click)="start()">Bỏ qua lượt mẫu</button>
+          }
+        </footer>
+      }
+    </section>
+  }
+</main>
+<dialog #dialog (cancel)="$event.preventDefault(); resume()" aria-labelledby="family-modal-title">
+  @if (overlay() === 'leave') {
+    <h2 id="family-modal-title">Rời ván chơi?</h2>
+    <p>
+      {{ saving() === 'error' ? 'Sao của ván này chưa được lưu.' : 'Ván đang chơi sẽ kết thúc.' }}
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-2 actions">
+      <button data-first class="primary" (click)="decideLeave(false)">Ở lại</button
+      ><button (click)="decideLeave(true)">Rời ván</button>
+    </div>
+  } @else if (overlay() === 'help') {
+    <h2 id="family-modal-title">Cùng gợi ý cho bé</h2>
+    <p>{{ hint() }}</p>
+    <button class="primary" data-first (click)="resume()">Tiếp tục</button>
+    @if (sampleBasket(); as sample) {
+      <details class="mt-3">
+        <summary class="cursor-pointer">Xem một giỏ mẫu</summary>
+        <p>{{ sample.icon }} → 🧺 {{ sample.name }}</p>
+      </details>
+    } @else if (id === 'pairs') {
+      <button (click)="resume(); showCards()">Xem lại các hình</button>
+    }
+  } @else if (overlay() === 'pause') {
+    <h2 id="family-modal-title">Cả nhà đang tạm dừng</h2>
+    <button class="primary" data-first (click)="resume()">Tiếp tục</button>
+    <details class="mt-3">
+      <summary class="cursor-pointer">Đổi cách điều khiển</summary>
+      <app-control-picker class="inline-block" [(keyboard)]="keyboard" />
+    </details>
+    <a routerLink="/" class="font-bold text-green-900 underline">Chọn trò khác</a>
+  }
+</dialog>

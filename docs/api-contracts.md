@@ -27,7 +27,10 @@ Tài liệu này khóa chuẩn hóa dữ liệu giữa **FrontEnd (Angular/TypeS
 | Field | TypeScript | C# (.NET 10) | Mô tả |
 |---|---|---|---|
 | `id` | `string` | `Guid` | Mã ván đấu |
-| `mode` | `'split_screen_race'` | `GameMode` | Chế độ chơi |
+| `mode` | `'split_screen_race' \| 'cooperative'` | `GameMode` | Chế độ chơi |
+| `gameId` | `'tidy' \| 'pairs'` | `FamilyGameId?` | Chỉ ván hợp tác. Bản ghi đua cũ dùng mode để nhận diện trò đua. |
+| `outcome` | `'completed'` | `FamilyOutcome?` | Cả nhà đã hoàn thành ván hợp tác |
+| `completedTasks` | `number` | `int?` | Số món đã cất hoặc số đôi đã ghép trong ván hợp tác |
 | `winner` | `'child' \| 'parent' \| 'draw'` | `MatchWinner` | Kết quả ván đấu |
 | `childScore` | `number` | `int` | Điểm của Con |
 | `parentScore` | `number` | `int` | Điểm của Bố/Mẹ |
@@ -39,6 +42,8 @@ Tài liệu này khóa chuẩn hóa dữ liệu giữa **FrontEnd (Angular/TypeS
 | `starsEarned` | `number` | `int` | Số Sao thưởng sau ván |
 | `durationSeconds` | `number` | `int` | Thời lượng ván đấu (giây) |
 | `playedAt` | `string` | `DateTimeOffset` | Thời điểm hoàn thành (ISO-8601 UTC) |
+
+Ván đua dùng `winner`, điểm và bộ đếm đúng/sai theo vai. Ván hợp tác bỏ các trường này. Cả hai lưu chung mã ván, thời gian, Sao và số lượt dùng gợi ý.
 
 ### `FamilyRewardDto`
 | Field | TypeScript | C# (.NET 10) | Mô tả |

@@ -1,15 +1,8 @@
-import { PuzzleQuestion, PuzzleVisualItem, ShapeType, VisualColor } from '../models';
+import { PuzzleQuestion, PuzzleVisualItem, ShapeType } from '../models';
 import { IPuzzleGenerator } from './puzzle-generator.interface';
 import { newId, shuffle } from './puzzle-tools';
 
-const shapes: Record<ShapeType, [VisualColor, string]> = {
-  circle: ['blue', 'Hình tròn'],
-  square: ['yellow', 'Hình vuông'],
-  triangle: ['green', 'Hình tam giác'],
-  star: ['orange', 'Ngôi sao'],
-  diamond: ['pink', 'Hình thoi'],
-  hexagon: ['purple', 'Hình lục giác'],
-};
+import { shapeTypes, shapeVisual, shapeOption } from './shape-palette';
 
 const patternLevels: ReadonlyArray<{ indices: number[]; slot: number; hint: string }> = [
   {
@@ -29,16 +22,12 @@ const patternLevels: ReadonlyArray<{ indices: number[]; slot: number; hint: stri
   },
 ];
 
-const shapeTypes = Object.keys(shapes) as ShapeType[];
-
-function visual(shape: ShapeType): PuzzleVisualItem {
-  return { kind: 'shape', shape, color: shapes[shape][0], label: shapes[shape][1], size: 'sm' };
-}
-
 function sequence(level: number, palette: ShapeType[]): PuzzleVisualItem[] {
   const pattern = patternLevels[level - 1];
   return pattern.indices.map((index, position) =>
-    position === pattern.slot ? { kind: 'slot', label: '?', size: 'sm' } : visual(palette[index]),
+    position === pattern.slot
+      ? { kind: 'slot', label: '?', size: 'sm' }
+      : shapeVisual(palette[index]),
   );
 }
 
@@ -68,11 +57,7 @@ export class ChildPatternGenerator implements IPuzzleGenerator {
       difficultyLevel: level,
       promptText: 'Hình nào còn thiếu?',
       promptVisuals: sequence(level, palette),
-      options: shuffle(palette.slice(0, 4), this.random).map((shape) => ({
-        id: shape,
-        visuals: [visual(shape)],
-        ariaLabel: shapes[shape][1],
-      })),
+      options: shuffle(palette.slice(0, 4), this.random).map(shapeOption),
       correctOptionId: correctShape,
       pedagogicalHint: pattern.hint,
     };

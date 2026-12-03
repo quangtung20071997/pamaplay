@@ -71,6 +71,29 @@ h2 {
 .adult .answers button {
   border-color: #b7c7df;
 }
+h2 small {
+  margin-inline-start: 4px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+.with-keys button {
+  position: relative;
+  padding: 15px 4px 0;
+  cursor: default;
+}
+kbd {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  color: #415879;
+  font:
+    700 11px/1.1 system-ui,
+    sans-serif;
+}
+button:focus-visible {
+  outline: 3px solid #2254aa;
+  outline-offset: 1px;
+}
 .answers button.correct {
   background: #d3edcc;
   border-color: #44804a;
@@ -115,4 +138,29 @@ h2 {
   .hint {
     padding: 3px 8px;
   }
+}
+.symbol-cards,
+.symbol-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.symbol-cards {
+  width: 100%;
+  margin: 3px auto;
+}
+.symbol-card {
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #9eb3cf;
+  background: #f3f6fc;
+  border-radius: 8px;
+}
+.symbol-card app-visual-renderer {
+  width: clamp(18px, 3.2vw, 36px);
+}
+.swap {
+  background: #d6e3f8;
+  color: #243e67;
 }

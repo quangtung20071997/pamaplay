@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { PlayerRole, PuzzleOption } from '../../../../core/models';
 import { VisualRendererComponent } from '../../../../shared/components/visual-renderer/visual-renderer.component';
+import { PlayChoiceDirective } from '../../../../shared/play-choice.directive';
 import { Lane } from '../../race-session';
 
 @Component({
   selector: 'app-player-zone',
-  imports: [VisualRendererComponent],
+  imports: [VisualRendererComponent, PlayChoiceDirective],
   templateUrl: './player-zone.component.html',
   styleUrl: './player-zone.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,21 +16,20 @@ export class PlayerZoneComponent {
   readonly lane = input.required<Lane>();
   readonly name = input.required<string>();
   readonly avatar = input.required<string>();
+  readonly keyboard = input.required<boolean>();
+  readonly suspended = input.required<boolean>();
+  readonly keyboardAnswers = computed(() => this.keyboard() && this.role() === 'parent');
   readonly optionSelected = output<{ questionId: string; optionId: string }>();
   readonly hintRequested = output();
+  readonly swapRequested = output<string>();
+
+  selectSlot(slot: number): void {
+    const option = this.lane().question.options[slot];
+    if (option) this.select(option);
+  }
 
   select(option: PuzzleOption): void {
+    if (this.suspended() || this.lane().feedback) return;
     this.optionSelected.emit({ questionId: this.lane().question.id, optionId: option.id });
-  }
-
-  touchEnd(event: PointerEvent, option: PuzzleOption): void {
-    if (event.pointerType !== 'touch') return;
-    const button = event.currentTarget as HTMLElement;
-    if (button.contains(document.elementFromPoint(event.clientX, event.clientY)))
-      this.select(option);
-  }
-
-  click(event: MouseEvent, option: PuzzleOption): void {
-    if ((event as PointerEvent).pointerType !== 'touch') this.select(option);
   }
 }

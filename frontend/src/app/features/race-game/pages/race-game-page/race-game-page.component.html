@@ -1,9 +1,17 @@
-<main class="race" [attr.inert]="portrait() || leaving() || session.paused() ? '' : null">
+<main #surface class="race" tabindex="-1">
   @switch (session.phase()) {
     @case ('ready') {
-      <section class="lobby">
+      <section class="lobby ready-lobby">
         <h1>Đua tìm quy luật</h1>
         <p>Bé {{ age }} tuổi · Ai đi đủ {{ rules.steps }} bước trước sẽ về đích.</p>
+        <div class="control-choice">
+          <app-control-picker [(keyboard)]="keyboard" />
+          @if (suggestKeyboard && !keyboard()) {
+            <small class="block text-xs"
+              >Trên máy tính, chọn Chuột + bàn phím để cùng trả lời.</small
+            >
+          }
+        </div>
         <div class="ready-grid">
           @for (role of roles; track role) {
             <div class="ready-card" [class.parent]="role === 'parent'">
@@ -11,9 +19,62 @@
                 role === 'child' ? profile()?.childAvatar : profile()?.parentAvatar
               }}</span>
               <h2>{{ role === 'child' ? 'Bé bên trái' : 'Bố/Mẹ bên phải' }}</h2>
-              <p>{{ role === 'child' ? 'Tìm hình còn thiếu' : 'Tìm số tiếp theo' }}</p>
-              <button type="button" [disabled]="session.lanes()[role].ready" (click)="ready(role)">
-                {{ session.lanes()[role].ready ? '✓ Đã sẵn sàng' : 'Sẵn sàng' }}
+              @if (keyboard()) {
+                <p>
+                  {{
+                    role === 'child'
+                      ? 'Bé dùng chuột · Bấm vào hình con chọn'
+                      : 'Bố/Mẹ dùng phím 1–4'
+                  }}
+                </p>
+                @if (role === 'parent') {
+                  <div
+                    class="key-grid mx-auto mb-2 grid w-max grid-cols-[repeat(2,32px)] gap-1"
+                    role="img"
+                    aria-label="Phím 1, 2 ở hàng trên. Phím 3, 4 ở hàng dưới."
+                  >
+                    @for (key of [1, 2, 3, 4]; track key) {
+                      <kbd
+                        class="rounded border border-b-2 border-slate-400 bg-white font-sans text-sm font-bold"
+                        [class.confirmed]="key === 1 && session.lanes().parent.ready"
+                        >{{ key }}</kbd
+                      >
+                    }
+                  </div>
+                }
+              } @else {
+                <p>{{ role === 'child' ? 'Tìm hình còn thiếu' : 'Quan sát và tính nhẩm' }}</p>
+              }
+              @if (role === 'parent') {
+                <fieldset class="level-picker" [disabled]="session.lanes().parent.ready">
+                  <legend>Mức của bố mẹ</legend>
+                  <div>
+                    @for (level of levels; track level) {
+                      <button
+                        type="button"
+                        [attr.aria-pressed]="session.parentLevel() === level"
+                        (click)="chooseLevel(level)"
+                      >
+                        {{ levelNames[level] }}
+                      </button>
+                    }
+                  </div>
+                </fieldset>
+                <p class="level-example">{{ examples[session.parentLevel()] }}</p>
+              }
+              <button
+                class="ready-button"
+                type="button"
+                [disabled]="session.lanes()[role].ready"
+                (click)="ready(role)"
+              >
+                {{
+                  session.lanes()[role].ready
+                    ? '✓ Đã sẵn sàng'
+                    : keyboard() && role === 'parent'
+                      ? 'Nhấn 1 để sẵn sàng'
+                      : 'Sẵn sàng'
+                }}
               </button>
             </div>
           }
@@ -29,7 +90,9 @@
     @case ('playing') {
       <div class="playing">
         <div class="timing">
-          <strong>Đua tìm quy luật</strong><b aria-label="Thời gian còn lại">◷ {{ clock() }}</b>
+          <strong>Đua tìm quy luật</strong>
+          <b aria-label="Thời gian còn lại">◷ {{ clock() }}</b>
+          <button type="button" class="pause" (click)="pause()">Tạm dừng</button>
         </div>
         <app-race-track
           [childName]="profile()?.childName ?? 'Bé'"
@@ -44,6 +107,8 @@
           @for (role of roles; track role) {
             <app-player-zone
               [role]="role"
+              [keyboard]="keyboard()"
+              [suspended]="!!overlay()"
               [lane]="session.lanes()[role]"
               [name]="
                 role === 'child'
@@ -53,6 +118,7 @@
               [avatar]="role === 'child' ? '🐣' : '🦁'"
               (optionSelected)="answer(role, $event)"
               (hintRequested)="hint()"
+              (swapRequested)="swapParent($event)"
             />
           }
         </div>
@@ -94,6 +160,47 @@
           } @else {
             <p role="status">Đang lưu kết quả…</p>
           }
+          @if (session.parentSummary(); as summary) {
+            @if (summary.suggested; as level) {
+              <button class="secondary" [disabled]="saving() !== 'saved'" (click)="replay(level)">
+                Thử mức {{ levelNames[level] }} ở ván sau
+              </button>
+            }
+            <details class="round-stats">
+              <summary>Lượt chơi của bố mẹ · {{ levelNames[session.parentLevel()] }}</summary>
+              <table>
+                <caption>
+                  Thời gian là trung vị đến lần trả lời đầu tiên.
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Dạng câu</th>
+                    <th>Đã hiện</th>
+                    <th>Đã trả lời</th>
+                    <th>Đúng lần đầu</th>
+                    <th>Sai ≥2 lần</th>
+                    <th>Đổi câu</th>
+                    <th>Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of summary.byKind; track row.kind) {
+                    <tr>
+                      <th>{{ row.name }}</th>
+                      <td>{{ row.shown }}</td>
+                      <td>{{ row.answered }}</td>
+                      <td>{{ row.firstRight }}</td>
+                      <td>{{ row.struggled }}</td>
+                      <td>{{ row.swapped }}</td>
+                      <td>
+                        {{ row.medianMs === null ? '–' : (row.medianMs / 1000).toFixed(1) + ' s' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </details>
+          }
           <div class="actions">
             <button [disabled]="saving() !== 'saved'" (click)="replay()">Chơi lại</button>
             <a routerLink="/">Về trang chủ</a>
@@ -103,43 +210,55 @@
     }
   }
 </main>
-@if (portrait()) {
-  <app-orientation-guard />
-} @else if (leaving()) {
-  <div class="veil">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="leave-heading">
-      <h2 id="leave-heading">Rời ván chơi?</h2>
-      <p>
-        {{
-          saving() === 'error'
-            ? 'Kết quả của ván này chưa được lưu.'
-            : 'Ván đang chơi dở sẽ kết thúc và không cộng Sao.'
-        }}
-      </p>
-      <div class="actions">
-        <button (click)="decideLeave(false)">Ở lại</button
-        ><button class="secondary" (click)="decideLeave(true)">Rời ván</button>
+<dialog
+  #dialog
+  class="dialog"
+  role="dialog"
+  aria-modal="true"
+  [class.rotate]="portrait()"
+  [attr.aria-labelledby]="
+    portrait() ? 'rotate-heading' : leaving() ? 'leave-heading' : 'pause-heading'
+  "
+  (cancel)="cancelDialog($event)"
+  (keydown.tab)="cycleDialogFocus($event)"
+  (keydown.shift.tab)="cycleDialogFocus($event)"
+>
+  @if (portrait()) {
+    <app-orientation-guard />
+  } @else if (leaving()) {
+    <h2 id="leave-heading">Rời ván chơi?</h2>
+    <p>
+      {{
+        saving() === 'error'
+          ? 'Kết quả của ván này chưa được lưu.'
+          : 'Ván đang chơi dở sẽ kết thúc và không cộng Sao.'
+      }}
+    </p>
+    <div class="actions">
+      <button data-initial-focus (click)="decideLeave(false)">Ở lại</button
+      ><button class="secondary" (click)="decideLeave(true)">Rời ván</button>
+    </div>
+  } @else if (session.paused(); as reason) {
+    @if (reason === 'hint') {
+      <h2 id="pause-heading">💡 Gợi ý cho Bố/Mẹ</h2>
+      <div
+        class="hint-sequence"
+        [class.grouped]="session.lanes().child.question.promptVisuals.length === 9"
+      >
+        @for (item of session.lanes().child.question.promptVisuals; track $index) {
+          <app-visual-renderer [item]="item" />
+        }
       </div>
-    </section>
-  </div>
-} @else if (session.paused(); as reason) {
-  <div class="veil">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
-      @if (reason === 'hint') {
-        <h2 id="pause-heading">💡 Gợi ý cho Bố/Mẹ</h2>
-        <div
-          class="hint-sequence"
-          [class.grouped]="session.lanes().child.question.promptVisuals.length === 9"
-        >
-          @for (item of session.lanes().child.question.promptVisuals; track $index) {
-            <app-visual-renderer [item]="item" />
-          }
-        </div>
-        <p>{{ session.lanes().child.question.pedagogicalHint }}</p>
-      } @else {
-        <h2 id="pause-heading">Ván đua đang tạm dừng</h2>
-      }
-      <button (click)="resume()">Tiếp tục</button>
-    </section>
-  </div>
-}
+      <p>{{ session.lanes().child.question.pedagogicalHint }}</p>
+    } @else {
+      <h2 id="pause-heading">Ván đua đang tạm dừng</h2>
+    }
+    <button data-initial-focus (click)="resume()">Tiếp tục</button>
+    @if (reason === 'break') {
+      <details class="change-controls mx-auto mt-3 w-fit">
+        <summary class="cursor-pointer underline">Đổi cách điều khiển</summary>
+        <app-control-picker [(keyboard)]="keyboard" />
+      </details>
+    }
+  }
+</dialog>

@@ -67,6 +67,23 @@ describe('Một ván gia đình', () => {
   });
 
   for (const winner of ['child', 'parent'] as const) {
+    it('accepts the first finish for ' + winner + ' when both lanes are at nine', () => {
+      const session = start();
+      const other = winner === 'child' ? 'parent' : 'child';
+      for (let step = 0; step < 9; step++) {
+        const now = 3000 + step * 500;
+        answer(session, 'child', true, now);
+        answer(session, 'parent', true, now);
+      }
+      expect(answer(session, winner, true, 7500)).toBe('correct');
+      const result = session.result();
+      expect(answer(session, other, true, 7500)).toBeNull();
+      expect(session.result()).toBe(result);
+      expect(result?.winner).toBe(winner);
+      expect(session.lanes()[other].correct).toBe(9);
+      expect(result?.starsEarned).toBe(5);
+    });
+
     it('finishes once when ' + winner + ' reaches the goal and resets on replay', () => {
       const session = start();
       answer(session, winner === 'child' ? 'parent' : 'child', false, 3000);
@@ -96,5 +113,101 @@ describe('Một ván gia đình', () => {
     solo.tick(183000);
     expect(solo.result()?.winner).toBe('parent');
     expect(solo.result()?.starsEarned).toBe(0);
+  });
+});
+
+describe('Mức chơi của phụ huynh', () => {
+  it('sets difficulty independently of the child and freezes the choice once ready', () => {
+    const session = new RaceSession(7);
+    const child = session.lanes().child;
+    expect(session.parentLevel()).toBe(1);
+    expect(session.lanes().parent.question.category).toBe('matching');
+    session.selectParentLevel(3);
+    expect(session.lanes().parent.question.difficultyLevel).toBe(3);
+    expect(session.lanes().child).toBe(child);
+    session.ready('parent', 0);
+    session.selectParentLevel(2);
+    expect(session.parentLevel()).toBe(3);
+  });
+
+  it('offers a fresh easy question of another family only after two misses and restores the normal level', () => {
+    const session = new RaceSession(5, 3);
+    session.ready('parent', 0);
+    session.ready('child', 0);
+    session.tick(3000);
+    const child = session.lanes().child;
+    const old = session.lanes().parent.question;
+    answer(session, 'parent', false, 3200);
+    session.swapParent(old.id, 3300);
+    expect(session.lanes().parent.question).toBe(old);
+    answer(session, 'parent', false, 3700);
+    session.pause('break', 3800);
+    session.swapParent(old.id, 3900);
+    expect(session.lanes().parent.question).toBe(old);
+    session.resume(5000);
+    session.swapParent(old.id, 5010);
+    const easy = session.lanes().parent.question;
+    expect(easy.category).not.toBe(old.category);
+    expect(easy.difficultyLevel).toBe(1);
+    expect(session.lanes().parent.correct).toBe(0);
+    expect(session.lanes().parent.wrong).toBe(2);
+    expect(session.lanes().child).toBe(child);
+    session.swapParent(old.id, 5020);
+    expect(session.lanes().parent.question).toBe(easy);
+    answer(session, 'parent', true, 5100);
+    session.tick(5600);
+    expect(session.lanes().parent.question.difficultyLevel).toBe(3);
+    session.tick(200000);
+    const stats = session.parentSummary()!.byKind;
+    expect(stats.reduce((n, row) => n + row.shown, 0)).toBe(3);
+    expect(stats.reduce((n, row) => n + row.answered, 0)).toBe(2);
+    expect(stats.reduce((n, row) => n + row.swapped, 0)).toBe(1);
+  });
+
+  it('excludes the pause and previous feedback when measuring the first response', () => {
+    const session = start();
+    session.pause('break', 3200);
+    session.resume(20000);
+    answer(session, 'parent', true, 20300);
+    session.tick(20800);
+    answer(session, 'parent', true, 21500);
+    session.tick(220000);
+    const rows = session.parentSummary()!.byKind;
+    expect(rows.find((k) => k.kind === 'matching')!.medianMs).toBe(500);
+    expect(rows.find((k) => k.kind === 'logic_sequence')!.medianMs).toBe(700);
+  });
+
+  it('suggests an increase after two strong finishes and only changes level by choice', () => {
+    const session = start();
+    for (let round = 0; round < 2; round++) {
+      if (round) {
+        session.reset();
+        session.ready('child', 0);
+        session.ready('parent', 0);
+        session.tick(3000);
+      }
+      answer(session, 'child', true, 3000);
+      for (let i = 0; i < 10; i++) answer(session, 'parent', true, 3000 + i * 500);
+      expect(session.parentSummary()!.suggested).toBe(round === 0 ? null : 2);
+      expect(session.parentLevel()).toBe(1);
+    }
+    session.reset(2);
+    expect(session.parentLevel()).toBe(2);
+  });
+
+  it('suggests an easier level after two different swaps', () => {
+    const session = new RaceSession(6, 2);
+    session.ready('parent', 0);
+    session.ready('child', 0);
+    session.tick(3000);
+    for (let i = 0; i < 2; i++) {
+      const time = 3200 + i * 1000;
+      answer(session, 'parent', false, time);
+      answer(session, 'parent', false, time + 500);
+      session.swapParent(session.lanes().parent.question.id, time + 600);
+    }
+    session.tick(183000);
+    expect(session.parentSummary()!.suggested).toBe(1);
+    expect(session.parentLevel()).toBe(2);
   });
 });

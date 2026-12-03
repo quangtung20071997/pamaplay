@@ -89,3 +89,5 @@ Dấu `/` biểu thị khoảng cách giữa các nhóm hình trong ví dụ. M�
 - Đã triển khai trang chủ, ba mức tuổi, hai làn chơi, gợi ý, âm thanh, tạm dừng, tổng kết, lưu Sao và chơi lại. Bản build production thành công. Cả 14 bài test frontend đạt, bao gồm kiểm tra 1.000 câu cho mỗi mức của bé và 1.000 câu cho bố mẹ.
 - Đã kiểm tra bản production qua HTTPS cục bộ bằng Chrome với các kích thước 390×844, 844×390, 667×375, 1024×768 và 1280×800. Bài thử gửi hai điểm chạm đồng thời, kiểm tra đồng hồ khi mở gợi ý, xoay máy, rời ván, chơi lại và đổi tuổi. Hoàn thành một ván rồi tải lại cho đúng một kết quả và 5 Sao.
 - Phần cần nghiệm thu với gia đình là cảm ứng trên iPad hoặc điện thoại thật và mức khó của từng tuổi. Khi quan sát, ghi tuổi bé, thiết bị, tình huống cần gợi ý và liệu sau câu hỏi của bố mẹ bé có tự chọn được hình hay không.
+
+Sau phản hồi chơi thử ngày 03/12/2026, xem [nghiên cứu và kế hoạch điều chỉnh câu hỏi cho phụ huynh](ke-hoach-cau-hoi-phu-huynh.md) để chuẩn bị phiên bản thử tiếp theo.

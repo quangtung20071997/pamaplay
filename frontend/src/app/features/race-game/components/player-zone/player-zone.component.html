@@ -3,30 +3,54 @@
   [class.adult]="role() === 'parent'"
   [attr.aria-label]="role() === 'child' ? 'Khu vực của Con' : 'Khu vực của Bố Mẹ'"
 >
-  <h2>{{ avatar() }} {{ name() }}</h2>
+  <h2>
+    {{ avatar() }} {{ name() }}
+    @if (keyboard()) {
+      <small>{{ keyboardAnswers() ? 'Phím 1–4' : 'Chuột' }}</small>
+    }
+  </h2>
   <div class="puzzle">
     <p>{{ lane().question.promptText }}</p>
-    <div
-      class="sequence"
-      [class.groups]="lane().question.promptVisuals.length === 9"
-      [attr.aria-label]="lane().question.promptText"
-    >
-      @for (item of lane().question.promptVisuals; track $index) {
-        <app-visual-renderer [item]="item" [attr.aria-label]="item.label" role="img" />
-      }
-    </div>
+    @if (lane().question.visualGroups; as groups) {
+      <div class="symbol-cards">
+        @for (group of groups; track $index) {
+          <div class="symbol-card" role="group" [attr.aria-label]="'Nhóm ' + ($index + 1)">
+            @for (item of group; track item.shape) {
+              <app-visual-renderer [item]="item" role="img" [attr.aria-label]="item.label" />
+            }
+          </div>
+        }
+      </div>
+    } @else if (lane().question.promptVisuals.length) {
+      <div
+        class="sequence"
+        [class.groups]="lane().question.promptVisuals.length === 9"
+        [attr.aria-label]="lane().question.promptText"
+      >
+        @for (item of lane().question.promptVisuals; track $index) {
+          <app-visual-renderer [item]="item" [attr.aria-label]="item.label" role="img" />
+        }
+      </div>
+    }
   </div>
-  <div class="answers">
+  <div class="answers" [class.with-keys]="keyboardAnswers()">
     @for (option of lane().question.options; track lane().question.id + option.id) {
       <button
         type="button"
-        [attr.aria-label]="option.ariaLabel"
+        [attr.aria-label]="
+          keyboardAnswers() ? option.ariaLabel + ', phím ' + ($index + 1) : option.ariaLabel
+        "
+        [attr.aria-keyshortcuts]="keyboardAnswers() ? $index + 1 : null"
         [disabled]="!!lane().feedback"
         [class.correct]="lane().selected === option.id && lane().feedback === 'correct'"
         [class.wrong]="lane().selected === option.id && lane().feedback === 'wrong'"
-        (pointerup)="touchEnd($event, option)"
-        (click)="click($event, option)"
+        [playChoice]="suspended() || lane().feedback ? null : lane().question.id"
+        [allowPointer]="!keyboardAnswers()"
+        (chosen)="select(option)"
       >
+        @if (keyboardAnswers()) {
+          <kbd aria-hidden="true">Phím {{ $index + 1 }}</kbd>
+        }
         @for (visual of option.visuals; track $index) {
           <app-visual-renderer [item]="visual" />
         }
@@ -36,7 +60,13 @@
   </div>
   <div class="feedback" aria-live="polite">
     @if (role() === 'child' && lane().streak >= 2) {
-      <button class="hint" type="button" (click)="hintRequested.emit()">💡 Gợi ý cho Bố/Mẹ</button>
+      <button class="hint" type="button" (click)="hintRequested.emit()">
+        💡 Gợi ý cho Bố/Mẹ{{ keyboard() ? ' · G' : '' }}
+      </button>
+    } @else if (role() === 'parent' && lane().streak >= 2) {
+      <button class="hint swap" type="button" (click)="swapRequested.emit(lane().question.id)">
+        Đổi câu{{ keyboard() ? ' · D' : '' }}
+      </button>
     } @else if (lane().feedback === 'correct') {
       ✓ Đúng rồi!
     } @else if (lane().feedback === 'wrong') {

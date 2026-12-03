@@ -7,10 +7,12 @@ export type PuzzleCategory =
   | 'classification'
   | 'logic_sequence'
   | 'mental_math'
-  | 'odd_one_out';
+  | 'odd_one_out'
+  | 'comparison';
 
 export type ShapeType = 'circle' | 'square' | 'triangle' | 'star' | 'diamond' | 'hexagon';
-export type VisualColor = 'red' | 'blue' | 'yellow' | 'green' | 'purple' | 'orange' | 'pink' | 'teal';
+export type VisualColor =
+  'red' | 'blue' | 'yellow' | 'green' | 'purple' | 'orange' | 'pink' | 'teal';
 
 export interface PuzzleVisualItem {
   kind: 'shape' | 'emoji' | 'text' | 'slot';
@@ -35,6 +37,7 @@ export interface PuzzleQuestion {
   category: PuzzleCategory;
   promptText: string;
   promptVisuals: PuzzleVisualItem[];
+  visualGroups?: PuzzleVisualItem[][];
   options: PuzzleOption[];
   correctOptionId: string;
   pedagogicalHint: string;

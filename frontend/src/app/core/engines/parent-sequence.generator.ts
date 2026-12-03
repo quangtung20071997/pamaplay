@@ -1,39 +1,31 @@
-import { PuzzleQuestion } from '../models';
-import { IPuzzleGenerator } from './puzzle-generator.interface';
-import { newId, shuffle } from './puzzle-tools';
+import { ParentLevel } from '../models/parent-level';
 
-export class ParentSequenceGenerator implements IPuzzleGenerator {
-  readonly id = 'parent-sequence';
-  readonly name = 'Tìm số tiếp theo';
-  readonly supportedRole = 'parent';
-  readonly category = 'logic_sequence';
-  private previousStart = 0;
-
-  constructor(private readonly random = Math.random) {}
-
-  generate(level = 2): PuzzleQuestion {
-    let first = 1 + Math.floor(this.random() * 8);
-    if (first === this.previousStart) first = (first % 8) + 1;
-    this.previousStart = first;
-    const factor = 2 + Math.floor(this.random() * Math.min(2, Math.max(1, level)));
-    const extra = 1 + Math.floor(this.random() * 5);
-    const terms = [first];
-    while (terms.length < 5) terms.push(terms[terms.length - 1] * factor + extra);
-    const answer = terms.pop()!;
-    const values = shuffle([answer, answer - extra, answer + 1, answer + factor], this.random);
-    return {
-      id: newId(),
-      role: 'parent',
-      category: 'logic_sequence',
-      difficultyLevel: level,
-      promptText: 'Số tiếp theo là số nào?',
-      promptVisuals: [
-        ...terms.map((n) => ({ kind: 'text' as const, label: String(n) })),
-        { kind: 'slot', label: '?' },
-      ],
-      options: values.map((n) => ({ id: String(n), label: String(n), ariaLabel: 'Số ' + n })),
-      correctOptionId: String(answer),
-      pedagogicalHint: 'Các khoảng cách giữa hai số liên tiếp thay đổi như thế nào?',
-    };
+// Each entry includes the missing final term. Only whole sequences within the level's bounds are eligible.
+export function parentSequences(level: ParentLevel, limit: number): number[][] {
+  const patterns =
+    level === 1
+      ? [[1], [2], [5]]
+      : level === 2
+        ? [[2], [3], [5], [-2], [-3], [-5]]
+        : [
+            [1, 2],
+            [2, 1],
+            [2, 3],
+            [3, 2],
+            [2, 5],
+            [5, 2],
+          ];
+  const length = level === 3 ? 6 : 5;
+  const sequences: number[][] = [];
+  for (const pattern of patterns) {
+    for (let start = 0; start <= limit; start++) {
+      const terms = [start];
+      while (terms.length < length) {
+        const step = pattern[(terms.length - 1) % pattern.length];
+        terms.push(terms[terms.length - 1] + step);
+      }
+      if (terms.every((n) => n >= 0 && n <= limit)) sequences.push(terms);
+    }
   }
+  return sequences;
 }

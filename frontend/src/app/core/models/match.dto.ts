@@ -1,11 +1,18 @@
 import { PlayerRole } from './player.dto';
+import type { FamilyGameId } from './game-library';
 
-export type GameMode = 'split_screen_race';
+export type GameMode = MatchResultDto['mode'];
 export type MatchWinner = PlayerRole | 'draw';
 
-export interface MatchResultDto {
+interface FamilyResult {
   id: string;
-  mode: GameMode;
+  hintsUsed: number;
+  starsEarned: number;
+  durationSeconds: number;
+  playedAt: string;
+}
+export interface RaceResultDto extends FamilyResult {
+  mode: 'split_screen_race';
   winner: MatchWinner;
   childScore: number;
   parentScore: number;
@@ -13,8 +20,11 @@ export interface MatchResultDto {
   childWrongCount: number;
   parentCorrectCount: number;
   parentWrongCount: number;
-  hintsUsed: number;
-  starsEarned: number;
-  durationSeconds: number;
-  playedAt: string;
 }
+export interface CooperativeResultDto extends FamilyResult {
+  mode: 'cooperative';
+  gameId: FamilyGameId;
+  outcome: 'completed';
+  completedTasks: number;
+}
+export type MatchResultDto = RaceResultDto | CooperativeResultDto;

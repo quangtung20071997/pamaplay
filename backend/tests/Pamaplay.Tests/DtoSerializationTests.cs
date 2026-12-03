@@ -42,6 +42,21 @@ public class DtoSerializationTests
         Assert.Contains("\"playedAt\":\"2026-12-01T14:30:00+00:00\"", json);
     }
 
+    [Theory]
+    [InlineData("tidy", FamilyGameId.Tidy)]
+    [InlineData("pairs", FamilyGameId.Pairs)]
+    public void CooperativeResultsHaveACommonOutcome(string key, FamilyGameId game)
+    {
+        var dto = new MatchResultDto { Id = Guid.NewGuid(), Mode = GameMode.Cooperative,
+            GameId = game, Outcome = FamilyOutcome.Completed, CompletedTasks = 3, StarsEarned = 5 };
+        var json = JsonSerializer.Serialize(dto, JsonOptions);
+        Assert.Contains("\"mode\":\"cooperative\"", json);
+        Assert.Contains($"\"gameId\":\"{key}\"", json);
+        Assert.Contains("\"outcome\":\"completed\"", json);
+        Assert.DoesNotContain("\"winner\"", json);
+        Assert.Equal(dto, JsonSerializer.Deserialize<MatchResultDto>(json, JsonOptions));
+    }
+
     [Fact]
     public void FamilyRewardDto_ShouldRoundTrip_Correctly()
     {
